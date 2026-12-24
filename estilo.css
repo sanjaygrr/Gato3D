@@ -1,46 +1,53 @@
 @font-face {
-  font-family: Gabarito;
-  src: url(vendor/gabarito.woff2) format("woff2");
-  font-weight: 400 900;
+  font-family: Oxanium;
+  src: url(vendor/oxanium.woff2) format("woff2");
+  font-weight: 300 800;
   font-display: swap;
 }
 
-/* La pieza toma el color de quien juega: así se sabe el turno sin leer. */
+/* --luz es el color de quien juega: tiñe la grilla, los bordes y el botón principal. */
 :root {
-  --tinta: #1b1730;
-  --cruz: #d9301b;
-  --aro: #1f4fe0;
-  --triangulo: #0b7a40;
-  --sala: #ffd25e;
-  --papel: rgb(255 255 255 / .62);
+  color-scheme: dark;
+  --negro: #02060c;
+  --texto: #e4f7ff;
+  --suave: #93b3c4;
+  --cian: #1fdcff;
+  --naranjo: #ff7f2a;
+  --magenta: #ff4fbd;
+  --luz: var(--cian);
+  --panel: rgb(3 11 19 / .88);
+  --linea: rgb(127 212 245 / .28);
   --margen: clamp(14px, 2.4vw, 32px);
 }
-[data-fondo="0"] { --sala: #ffb8a3; }
-[data-fondo="1"] { --sala: #a6cbff; }
-[data-fondo="2"] { --sala: #a9e0b4; }
-.j0 { color: var(--cruz); }
-.j1 { color: var(--aro); }
-.j2 { color: var(--triangulo); }
+[data-fondo="1"] { --luz: var(--naranjo); }
+[data-fondo="2"] { --luz: var(--magenta); }
+[data-fondo="empate"] { --luz: #bfe9ff; }
+.j0 { color: var(--cian); }
+.j1 { color: var(--naranjo); }
+.j2 { color: var(--magenta); }
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 .solo-lector { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 html, body { height: 100%; margin: 0; }
+html { background: var(--negro); }
 body {
   display: flex;
   flex-direction: column;
   height: 100dvh;
   overflow: hidden;
-  background: var(--sala);
-  color: var(--tinta);
-  font: 500 17px/1.35 Gabarito, system-ui, sans-serif;
-  transition: background-color .5s;
+  color: var(--texto);
+  font: 400 16px/1.35 Oxanium, system-ui, sans-serif;
   -webkit-tap-highlight-color: transparent;
 }
 button, input { font: inherit; color: inherit; }
 button { border: 0; background: none; cursor: pointer; touch-action: manipulation; }
 svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-:focus-visible { outline: 3px solid var(--tinta); outline-offset: 3px; }
+:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+/* El lienzo va detrás de todo; solo los controles tapan los toques. */
+.barra, main { position: relative; z-index: 1; pointer-events: none; }
+button, label, .pisos, .menu { pointer-events: auto; }
 
 .barra {
   display: grid;
@@ -49,9 +56,9 @@ svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round
   gap: 12px;
   padding: max(12px, env(safe-area-inset-top)) var(--margen) 8px;
 }
-h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; }
+h1 { margin: 0; font-size: 25px; font-weight: 700; white-space: nowrap; }
 .barra-botones { grid-column: 3; justify-self: end; display: flex; gap: 4px; }
-.icono { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; }
+.icono { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 6px; }
 .icono svg { width: 24px; height: 24px; }
 
 .marcador { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -60,13 +67,13 @@ h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.02em; white
   align-items: center;
   gap: 8px;
   padding: 6px 14px 6px 10px;
-  border-radius: 99px;
-  color: var(--tinta);
-  opacity: .62;
+  border: 1.500px solid transparent;
+  border-radius: 6px;
+  color: var(--suave);
 }
-.marcador li.turno { background: #fff; opacity: 1; }
+.marcador li.turno { border-color: var(--luz); background: var(--panel); color: var(--texto); box-shadow: 0 0 18px -4px var(--luz); }
 .marcador svg { width: 22px; height: 22px; stroke: none; }
-.marcador b { font-size: 22px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.marcador b { font-size: 21px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
 [data-pantalla="menu"] .marcador, [data-pantalla="menu"] .solo-juego { display: none; }
 
 main { flex: 1; min-height: 0; display: grid; }
@@ -81,7 +88,7 @@ main { flex: 1; min-height: 0; display: grid; }
 [data-pantalla="juego"] .menu { display: none; }
 
 .mesa { grid-area: mesa; position: relative; min-width: 0; min-height: 0; }
-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+canvas { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 canvas.apunta { cursor: pointer; }
 canvas.arrastra { cursor: grabbing; }
 .estado {
@@ -89,13 +96,15 @@ canvas.arrastra { cursor: grabbing; }
   inset: 0 0 auto;
   margin: 0;
   padding: 0 var(--margen);
-  font-size: clamp(30px, 4.6vw, 60px);
-  font-weight: 800;
+  font-size: clamp(28px, 4vw, 52px);
+  font-weight: 600;
   line-height: 1;
-  letter-spacing: -.03em;
+  letter-spacing: -.01em;
+  text-shadow: 0 0 26px var(--luz);
   pointer-events: none;
 }
-[data-pantalla="menu"] .estado { inset: auto 0 28px; text-align: center; font-size: clamp(20px, 2.2vw, 28px); letter-spacing: -.01em; }
+[data-pantalla="menu"] .mesa { margin-bottom: 70px; }
+[data-pantalla="menu"] .estado { inset: auto 0 -34px; text-align: center; font-size: clamp(18px, 1.900vw, 24px); font-weight: 500; }
 .final {
   grid-area: herr;
   display: flex;
@@ -110,13 +119,15 @@ canvas.arrastra { cursor: grabbing; }
 .principal {
   min-height: 56px;
   padding: 0 34px;
-  border-radius: 99px;
-  background: var(--tinta);
-  color: #fff;
-  font-size: 21px;
+  border-radius: 6px;
+  background: var(--luz);
+  color: var(--negro);
+  font-size: 20px;
   font-weight: 700;
+  box-shadow: 0 0 28px -6px var(--luz);
+  transition: background-color .4s;
 }
-.principal:hover { background: #342d57; }
+.principal:hover { background: #fff; }
 .principal:active { transform: scale(.97); }
 
 .pisos { grid-area: pisos; align-self: center; display: grid; gap: 18px; padding-right: var(--margen); }
@@ -131,18 +142,19 @@ canvas.arrastra { cursor: grabbing; }
   place-items: center;
   aspect-ratio: 1;
   padding: 0;
-  border-radius: 24%;
-  background: var(--papel);
+  border: 1.500px solid var(--linea);
+  border-radius: 5px;
+  background: var(--panel);
 }
 .casilla svg { width: 78%; height: 78%; stroke: none; }
 .casilla[aria-disabled="true"] { cursor: default; }
-.casilla.apuntada:not([aria-disabled="true"]) { background: #fff; box-shadow: inset 0 0 0 2.500px var(--tinta); }
-.casilla.cerrada { background: rgb(27 23 48 / .16); }
-.casilla.ultima { background: #fff; }
-.casilla.enlinea { background: currentColor; }
-.casilla.enlinea svg { color: #fff; }
-.casilla.amenaza::after { content: ""; width: 34%; height: 34%; border-radius: 50%; border: 3px solid currentColor; }
-.casilla.sugerida { box-shadow: inset 0 0 0 3px var(--tinta); background: #fff; }
+.casilla.apuntada:not([aria-disabled="true"]) { border-color: var(--luz); box-shadow: 0 0 12px -1px var(--luz), inset 0 0 10px -4px var(--luz); }
+.casilla.cerrada { border-color: transparent; background: rgb(127 212 245 / .16); }
+.casilla.ultima { border-color: #fff; }
+.casilla.enlinea { border-color: currentColor; background: currentColor; }
+.casilla.enlinea svg { color: var(--negro); }
+.casilla.amenaza { border-color: currentColor; box-shadow: 0 0 12px -2px currentColor; }
+.casilla.sugerida { border-color: #fff07a; background: rgb(255 240 122 / .28); }
 
 .herramientas {
   grid-area: herr;
@@ -151,8 +163,8 @@ canvas.arrastra { cursor: grabbing; }
   gap: 6px;
   padding: 6px var(--margen) max(14px, env(safe-area-inset-bottom));
 }
-.herramientas button { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px; border-radius: 99px; font-weight: 600; }
-.herramientas button:hover, .icono:hover { background: var(--papel); }
+.herramientas button { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px; border-radius: 6px; font-weight: 500; }
+.herramientas button:hover, .icono:hover { background: rgb(127 212 245 / .14); }
 .herramientas button:disabled { opacity: .4; cursor: default; background: none; }
 .herramientas svg { width: 22px; height: 22px; flex: none; }
 
@@ -160,28 +172,28 @@ canvas.arrastra { cursor: grabbing; }
   grid-area: menu;
   align-self: center;
   display: grid;
-  gap: clamp(12px, 2vh, 22px);
+  gap: clamp(10px, 1.700vh, 22px);
   max-width: 560px;
   max-height: 100%;
   overflow-y: auto;
   padding: 8px calc(var(--margen) * 2) 24px 6px;
 }
 fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-legend { padding: 0 0 8px; font-size: 20px; font-weight: 700; }
+legend { padding: 0 0 8px; font-size: 18px; font-weight: 600; }
 .opciones { display: grid; gap: 6px; }
 .opciones.tres { grid-template-columns: repeat(3, 1fr); }
 .opciones label { position: relative; display: grid; }
 .opciones input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
-.opciones span { padding: 13px 10px; border-radius: 14px; background: var(--papel); text-align: center; font-weight: 600; }
-.opciones label:hover span { background: rgb(255 255 255 / .85); }
-.opciones input:checked + span { background: var(--tinta); color: #fff; }
-.opciones input:focus-visible + span { outline: 3px solid var(--tinta); outline-offset: 3px; }
-.reglas span { text-align: left; padding: 12px 18px 13px; font-weight: 450; }
-.reglas b { display: block; font-size: 19px; font-weight: 700; }
+.opciones span { padding: 10px; border: 1.500px solid var(--linea); border-radius: 6px; background: var(--panel); text-align: center; font-weight: 500; }
+.opciones label:hover span { border-color: rgb(127 212 245 / .7); }
+.opciones input:checked + span { border-color: var(--luz); background: rgb(8 44 60 / .92); color: #fff; box-shadow: 0 0 20px -6px var(--luz), inset 0 0 22px -12px var(--luz); }
+.opciones input:focus-visible + span { outline: 2px solid #fff; outline-offset: 3px; }
+.reglas span { text-align: left; padding: 9px 16px 10px; font-weight: 400; color: var(--suave); }
+.reglas b { display: block; font-size: 18px; font-weight: 600; color: var(--texto); }
 .interruptores { display: grid; }
 .interruptores label { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
-.interruptores input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--tinta); }
-.menu .principal { width: 100%; position: sticky; bottom: 0; box-shadow: 0 0 0 10px var(--sala), 0 24px 0 10px var(--sala); }
+.interruptores input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--cian); }
+.menu .principal { width: 100%; position: sticky; bottom: 0; }
 
 @media (max-width: 760px), (max-aspect-ratio: 1) {
   h1 { font-size: 21px; }
@@ -194,12 +206,14 @@ legend { padding: 0 0 8px; font-size: 20px; font-weight: 700; }
 
   body[data-pantalla="menu"] { height: auto; min-height: 100dvh; overflow: auto; }
   [data-pantalla="menu"] main { grid-template: 36dvh auto / minmax(0, 1fr); grid-template-areas: "mesa" "menu"; }
-  [data-pantalla="menu"] .estado { bottom: 6px; }
+  [data-pantalla="menu"] .mesa { margin-bottom: 34px; }
+  [data-pantalla="menu"] .estado { bottom: -28px; }
   [data-pantalla="menu"] canvas { touch-action: pan-y; }
   .menu { max-height: none; overflow: visible; max-width: 620px; width: 100%; justify-self: center; gap: 18px; padding: 14px var(--margen) 0; }
   .opciones span { padding-inline: 6px; }
   .reglas span { padding-inline: 16px; }
   .menu .principal { position: sticky; bottom: max(12px, env(safe-area-inset-bottom)); margin-bottom: 12px; }
+  .menu .principal::after { content: ""; position: absolute; inset: 100% 0 auto; height: 32px; background: var(--negro); }
 
   [data-pantalla="juego"] main {
     grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr);
@@ -208,7 +222,8 @@ legend { padding: 0 0 8px; font-size: 20px; font-weight: 700; }
   .estado { text-align: center; }
   .final { gap: 14px; }
   .final p { flex: 1; font-size: 17px; }
-  [data-pantalla="juego"] canvas { inset: 40px 0 0; height: calc(100% - 40px); }
+  [data-pantalla="juego"] .mesa { margin-top: 40px; }
+  [data-pantalla="juego"] .estado { top: -40px; }
   .pisos { grid-auto-flow: column; justify-content: center; gap: 12px; padding: 6px 12px; }
   .piso { gap: 4px; }
   .piso h2 { text-align: center; }

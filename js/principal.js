@@ -36,7 +36,7 @@ const pensar = nivel => new Promise(listo => {
   rival.postMessage({ id: consulta, partida, nivel });
 });
 
-const escena = crearEscena($('lienzo'), {
+const escena = crearEscena($('lienzo'), $('mesa'), {
   alTocar: i => { if (enJuego) tocar(i); },
   alApuntar: i => apuntar(i),
 });
@@ -127,9 +127,9 @@ function pintar() {
   const avisar = amenazas();
   escena.mostrar(partida, { avisar });
 
-  // Contra el computador la sala se queda en tu color: si no, parpadea en cada jugada.
+  // Contra el computador la luz se queda en tu color: si no, parpadea en cada jugada.
   let fondo = contraPC() ? 0 : partida.turno;
-  if (fin) fondo = fin.ganadores.length === 1 ? fin.ganadores[0] : 'menu';
+  if (fin) fondo = fin.ganadores.length === 1 ? fin.ganadores[0] : 'empate';
   ponerFondo(fondo);
 
   $('estado').textContent = textoEstado();
@@ -181,8 +181,7 @@ function etiqueta(i, v, amenaza) {
 
 function ponerFondo(cual) {
   document.body.dataset.fondo = cual;
-  const color = getComputedStyle(document.body).getPropertyValue('--sala').trim();
-  document.querySelector('meta[name="theme-color"]').content = color;
+  escena.iluminar(cual === 'menu' ? 0 : cual);
 }
 
 // Los pisos van de arriba hacia abajo, igual que se ven en el cubo.

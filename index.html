@@ -5,16 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Gato 3D</title>
   <meta name="description" content="El gato de siempre, pero en un cubo. Juega contra el computador o con amigos en la misma pantalla.">
-  <meta name="theme-color" content="#FFD25E">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23FFD25E'/%3E%3Cpath d='M9 9l14 14M23 9L9 23' stroke='%23E23A24' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
-  <link rel="preload" href="vendor/gabarito.woff2" as="font" type="font/woff2" crossorigin>
+  <meta name="theme-color" content="#02060C">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2302060C'/%3E%3Cpath d='M9 9l14 14M23 9L9 23' stroke='%231FDCFF' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preload" href="vendor/oxanium.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="estilo.css">
 </head>
 <body data-pantalla="menu" data-fondo="menu">
+  <canvas id="lienzo" aria-hidden="true"></canvas>
   <svg hidden>
-    <symbol id="ficha-0" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round"/></symbol>
-    <symbol id="ficha-1" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="5.5"/></symbol>
-    <symbol id="ficha-2" viewBox="0 0 24 24"><path d="M12 5.5L19 18H5z" fill="currentColor" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/></symbol>
+    <symbol id="ficha-0" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></symbol>
+    <symbol id="ficha-1" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="4"/></symbol>
+    <symbol id="ficha-2" viewBox="0 0 24 24"><path d="M12 5L19.500 18h-15z" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linejoin="round"/></symbol>
     <symbol id="i-deshacer" viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a5 5 0 010 10H9"/></symbol>
     <symbol id="i-pista" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8.5 15a6 6 0 117 0c-.6.5-.5 1-.5 1H9s.1-.5-.5-1z"/></symbol>
     <symbol id="i-pisos" viewBox="0 0 24 24"><path d="M12 3l8 4-8 4-8-4zM4 12l8 4 8-4M4 17l8 4 8-4"/></symbol>
@@ -37,7 +38,6 @@
 
   <main>
     <div class="mesa" id="mesa">
-      <canvas id="lienzo" aria-hidden="true"></canvas>
       <p class="estado" id="estado" role="status"></p>
     </div>
 
