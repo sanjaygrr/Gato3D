@@ -16,7 +16,7 @@ let partida = null;
 let rondas = [];
 let empieza = 0;
 let botones = [];
-let separado = true;
+let separado = false;
 let enJuego = false;
 
 function leer(clave, base) {
@@ -163,8 +163,8 @@ function pintar() {
   $('final').hidden = !fin;
   if (fin) {
     const partes = [];
-    if (porPuntos) partes.push(`Líneas: ${partida.puntos.join(' a ')}.`);
-    partes.push(`Rondas ganadas: ${rondas.join(' a ')}.`);
+    if (porPuntos) partes.push(`Líneas: ${partida.puntos.join('\u00a0a\u00a0')}.`);
+    partes.push(`Rondas ganadas: ${rondas.join('\u00a0a\u00a0')}.`);
     $('final-detalle').textContent = partes.join(' ');
     escena.girarSolo(true);
   }
@@ -185,7 +185,7 @@ function ponerFondo(cual) {
   document.querySelector('meta[name="theme-color"]').content = color;
 }
 
-// Los pisos van de arriba hacia abajo, igual que se ven en la torre.
+// Los pisos van de arriba hacia abajo, igual que se ven en el cubo.
 function armarPisos() {
   const n = partida.n;
   const caja = $('pisos');
@@ -265,7 +265,7 @@ function pintarSonido() {
   $('sonido').querySelector('use').setAttribute('href', ajustes.sonido ? '#i-sonido' : '#i-mudo');
 }
 
-// --- Menú: la torre muestra sola los tipos de línea que valen ---
+// --- Menú: el cubo muestra solo los tipos de línea que valen ---
 const DEMOS = [
   { texto: 'Línea en un mismo piso', celdas: [18, 22, 26] },
   { texto: 'Línea de arriba a abajo', celdas: [6, 15, 24] },

@@ -34,7 +34,7 @@ node --test pruebas/*.mjs
 
 - `js/motor.js`: reglas y rival. No toca la pantalla.
 - `js/rival.js`: corre el rival en un worker.
-- `js/escena.js`: la torre en three.js.
+- `js/escena.js`: los cubos en three.js.
 - `js/principal.js`: menú, turnos y pisos.
 - `vendor/`: three.js 0.188 reducido a lo que se usa (MIT) y la tipografía Gabarito (OFL).
 
