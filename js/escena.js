@@ -4,10 +4,11 @@ const COLORES = ['#1fdcff', '#ff7316', '#ff37b4'];
 const NEUTRO = '#bfe9ff';
 const NEGRO = 0x02060c;
 const FOV = 30;
-const VISTA = { giro: 0.62, alto: 0.44 };
+const VISTA = { giro: 0.62, alto: 0.44, altoSeparado: 0.42 };
 const LADO = 0.96;
 const PASO = 1.15;
-const SEPARADO = 2.05;
+// Distancia entre pisos para que ninguno tape las casillas del de abajo.
+const SEPARADO = { 3: 3.15, 4: 4.3 };
 const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const suave = t => 1 - (1 - t) ** 3;
@@ -93,9 +94,9 @@ function crearPiso() {
         float apaga = exp(-lejos * 0.115);
         float r = length(p - onda.xy);
         float anillo = exp(-pow((r - onda.z) * 1.3, 2.0)) * exp(-onda.z * 0.16);
-        vec3 c = fondo + luz * linea * apaga * 0.3 + luz * exp(-lejos * 0.42) * 0.045;
+        vec3 c = fondo + luz * linea * apaga * 0.2 + luz * exp(-lejos * 0.42) * 0.045;
         c += luzOnda * anillo * (linea * 1.8 + 0.07);
-        gl_FragColor = vec4(c, 0.88 + 0.12 * smoothstep(5.0, 12.0, lejos));
+        gl_FragColor = vec4(c, 0.94 + 0.06 * smoothstep(5.0, 12.0, lejos));
       }`,
   });
 }
@@ -130,7 +131,7 @@ export function crearEscena(lienzo, mesa, { alTocar, alApuntar }) {
   const mat = {
     jugado: COLORES.map((c, j) => solido({ fondo: alfa(c, 0.2), marco: c, grosor: 16, simbolo: j }, 1.2)),
     varilla: COLORES.map(c => { const m = new T.MeshBasicMaterial({ color: c }); m.color.multiplyScalar(1.8); return m; }),
-    libre: neon({ fondo: '#06121c33', marco: alfa('#7fd4f5', 0.8), grosor: 8, borde: 20 }),
+    libre: neon({ fondo: '#06121c33', marco: '#8fdcfa', grosor: 11, borde: 20 }, 1.15),
     apuntado: COLORES.map((c, j) => neon({ fondo: alfa(c, 0.22), marco: c, grosor: 16, simbolo: j, color: alfa(c, 0.8), nucleo: c }, 1.4)),
     amenaza: COLORES.map(c => neon({ fondo: alfa(c, 0.14), marco: c, grosor: 16 }, 1.4)),
     cerrado: solido({ fondo: '#0a1118', marco: '#4b6274', grosor: 8 }, 0.8),
@@ -158,6 +159,7 @@ export function crearEscena(lienzo, mesa, { alTocar, alApuntar }) {
   let iSugerida = null;
   let pulso = 1.1;
 
+  let separado = false;
   let separacion = PASO;
   let separacionMeta = PASO;
   let animaciones = [];
@@ -214,6 +216,7 @@ export function crearEscena(lienzo, mesa, { alTocar, alApuntar }) {
     cubos.forEach((c, i) => {
       c.position.copy(lugar(i));
       casillas[i].position.copy(c.position);
+      casillas[i].scale.y = separado ? LADO / PASO : 1;
       c.scale.setScalar(c.userData.escala * (enLinea.has(i) ? 1 : encoge));
       const r = reflejos[i];
       r.position.set(c.position.x, 2 * bajo - c.position.y, c.position.z);
@@ -316,15 +319,16 @@ export function crearEscena(lienzo, mesa, { alTocar, alApuntar }) {
   }
 
   function separar(si) {
-    separacionMeta = si ? SEPARADO : PASO;
+    separado = si;
+    separacionMeta = si ? SEPARADO[n] : PASO;
     if (quieto) separacion = separacionMeta;
-    despertar();
+    centrar();
   }
 
   function centrar() {
     const vuelta = Math.PI * 2;
     giro.metaY = VISTA.giro + Math.round((giro.y - VISTA.giro) / vuelta) * vuelta;
-    giro.metaX = VISTA.alto;
+    giro.metaX = separado ? VISTA.altoSeparado : VISTA.alto;
     giro.metaZoom = 1;
     giro.vy = 0;
     despertar();
@@ -520,10 +524,10 @@ export function crearEscena(lienzo, mesa, { alTocar, alApuntar }) {
   addEventListener('scroll', medir, { passive: true });
   document.addEventListener('visibilitychange', despertar);
 
-  // Para las pruebas: en qué punto de la pantalla queda una casilla.
+  // Para las pruebas: en qué punto de la pantalla queda la cara de arriba de una casilla.
   function enPantalla(i) {
     const c = lienzo.getBoundingClientRect();
-    const p = casillas[i].getWorldPosition(new T.Vector3()).project(camara);
+    const p = casillas[i].localToWorld(new T.Vector3(0, PASO / 2, 0)).project(camara);
     return { x: c.left + ((p.x + 1) / 2) * c.width, y: c.top + ((1 - p.y) / 2) * c.height };
   }
 

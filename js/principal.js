@@ -16,7 +16,7 @@ let partida = null;
 let rondas = [];
 let empieza = 0;
 let botones = [];
-let separado = false;
+let separado = true;
 let enJuego = false;
 
 function leer(clave, base) {
@@ -249,11 +249,12 @@ $('pista').onclick = async () => {
   escena.sugerir(i);
   botones.forEach((b, k) => b.classList.toggle('sugerida', k === i));
 };
-$('separar').onclick = () => {
-  separado = !separado;
-  escena.separar(separado);
-  $('separar').lastElementChild.textContent = separado ? 'Juntar pisos' : 'Separar pisos';
-};
+function separar(si) {
+  separado = si;
+  escena.separar(si);
+  $('separar').lastElementChild.textContent = si ? 'Juntar pisos' : 'Separar pisos';
+}
+$('separar').onclick = () => separar(!separado);
 $('centrar').onclick = () => escena.centrar();
 $('otra').onclick = nuevaRonda;
 
@@ -291,9 +292,9 @@ function abrirMenu() {
   // El texto de ejemplo cambia solo: que el lector de pantalla no lo repita.
   $('estado').setAttribute('aria-live', 'off');
   ponerFondo('menu');
-  escena.centrar();
-  escena.girarSolo(true);
   demo();
+  escena.separar(false);
+  escena.girarSolo(true);
 }
 
 function revisarMenu() {
@@ -314,8 +315,8 @@ $('menu').addEventListener('submit', e => {
   document.body.dataset.pantalla = 'juego';
   scrollTo(0, 0);
   $('estado').setAttribute('aria-live', 'polite');
-  escena.centrar();
   nuevaRonda();
+  separar(separado);
 });
 $('abrir-menu').onclick = abrirMenu;
 
