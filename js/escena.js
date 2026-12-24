@@ -1,28 +1,50 @@
 import * as T from '../vendor/three.js';
 
-const COLORES = [0xe23a24, 0x2457ea, 0x128f4c];
+const COLORES = ['#e23a24', '#2457ea', '#128f4c'];
 const FOV = 28;
-const VISTA = { giro: 0.5, alto: 0.62 };
+const VISTA = { giro: 0.62, alto: 0.5 };
+const LADO = 0.96;
+const PASO = 1.13;
+const SEPARADO = 2.05;
 const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const suave = t => 1 - (1 - t) ** 3;
-const rebote = t => {
-  if (t < 0.6) return 1 - (t / 0.6) ** 2;
-  const u = (t - 0.6) / 0.4;
-  return 0.16 * 4 * u * (1 - u);
-};
+const salto = t => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2;
 
-function geometriaTriangulo() {
-  const f = new T.Shape();
-  for (let k = 0; k < 3; k++) {
-    const a = Math.PI / 2 + (k * 2 * Math.PI) / 3;
-    f[k ? 'lineTo' : 'moveTo'](Math.cos(a) * 0.27, Math.sin(a) * 0.27);
-  }
-  f.closePath();
-  const g = new T.ExtrudeGeometry(f, { depth: 0.08, bevelEnabled: true, bevelSize: 0.07, bevelThickness: 0.06, bevelSegments: 6, curveSegments: 4 });
-  g.translate(0, -0.05, -0.04);
-  g.rotateX(-Math.PI / 2);
-  return g;
+// Cara del cubo jugado: color del jugador y su símbolo en blanco.
+function caraDe(jugador, color) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = color;
+  g.fillRect(0, 0, 512, 512);
+  g.strokeStyle = g.fillStyle = '#fff';
+  g.lineWidth = 74;
+  g.lineCap = g.lineJoin = 'round';
+  g.beginPath();
+  if (jugador === 0) {
+    g.moveTo(166, 166); g.lineTo(346, 346);
+    g.moveTo(346, 166); g.lineTo(166, 346);
+  } else if (jugador === 1) g.arc(256, 256, 98, 0, Math.PI * 2);
+  else { g.moveTo(256, 172); g.lineTo(348, 330); g.lineTo(164, 330); g.closePath(); g.fill(); }
+  g.stroke();
+  const t = new T.CanvasTexture(c);
+  t.colorSpace = T.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+// Vidrio: casi invisible de frente y marcado en los bordes, para ver los cubos de atrás.
+function vidrio(color, centro, borde) {
+  const m = new T.MeshStandardMaterial({ color, roughness: 0.18, transparent: true, depthWrite: false });
+  m.onBeforeCompile = sh => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
+      float canto = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition)));
+      diffuseColor.a = mix(${centro.toFixed(2)}, ${borde.toFixed(2)}, smoothstep(0.25, 0.95, canto));
+      #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => `vidrio${centro}-${borde}`;
+  return m;
 }
 
 export function crearEscena(lienzo, { alTocar, alApuntar }) {
@@ -56,135 +78,96 @@ export function crearEscena(lienzo, { alTocar, alApuntar }) {
   escena.add(suelo);
 
   const geo = {
-    barra: new T.RoundedBoxGeometry(0.68, 0.17, 0.17, 5, 0.08),
-    aro: new T.TorusGeometry(0.22, 0.09, 20, 48).rotateX(Math.PI / 2),
-    triangulo: geometriaTriangulo(),
-    hueco: new T.CylinderGeometry(0.4, 0.4, 0.012, 40),
-    tapa: new T.CylinderGeometry(0.33, 0.38, 0.14, 40),
-    anillo: new T.TorusGeometry(0.42, 0.025, 10, 48).rotateX(Math.PI / 2),
-    aviso: new T.TorusGeometry(0.15, 0.032, 10, 32).rotateX(Math.PI / 2),
-    toque: new T.BoxGeometry(0.96, 0.3, 0.96),
-    varilla: new T.CylinderGeometry(1, 1, 1, 16),
+    cubo: new T.RoundedBoxGeometry(LADO, LADO, LADO, 6, 0.13),
+    toque: new T.BoxGeometry(PASO, PASO, PASO),
+    varilla: new T.CylinderGeometry(1, 1, 1, 20),
   };
   const mat = {
-    fichas: COLORES.map(color => new T.MeshStandardMaterial({ color, roughness: 0.28 })),
-    fantasmas: COLORES.map(color => new T.MeshStandardMaterial({ color, roughness: 0.5, transparent: true, opacity: 0.42 })),
-    placa: new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35, transparent: true, opacity: 0.46, depthWrite: false }),
-    hueco: new T.MeshBasicMaterial({ color: 0x1b1730, transparent: true, opacity: 0.09, depthWrite: false }),
-    huecoActivo: new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false }),
-    poste: new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }),
-    tapa: new T.MeshStandardMaterial({ color: 0x5a5573, roughness: 0.6 }),
-    tinta: new T.MeshBasicMaterial({ color: 0x1b1730 }),
+    jugado: COLORES.map((color, j) => new T.MeshStandardMaterial({ map: caraDe(j, color), roughness: 0.3 })),
+    varilla: COLORES.map(color => new T.MeshStandardMaterial({ color, roughness: 0.3 })),
+    libre: vidrio(0xffffff, 0.2, 0.85),
+    apuntado: COLORES.map(color => vidrio(color, 0.62, 0.95)),
+    amenaza: COLORES.map(color => vidrio(color, 0.2, 0.8)),
+    cerrado: new T.MeshStandardMaterial({ color: 0x3a3458, roughness: 0.55 }),
+    contorno: new T.MeshBasicMaterial({ color: 0x1b1730, side: T.BackSide }),
     toque: new T.MeshBasicMaterial({ visible: false }),
   };
 
-  function ficha(jugador, material) {
-    const g = new T.Group();
-    if (jugador === 0) {
-      for (const lado of [1, -1]) {
-        const b = new T.Mesh(geo.barra, material);
-        b.rotation.y = (lado * Math.PI) / 4;
-        g.add(b);
-      }
-    } else g.add(new T.Mesh(jugador === 1 ? geo.aro : geo.triangulo, material));
-    g.traverse(o => { o.castShadow = !material.transparent; o.receiveShadow = !material.transparent; });
-    return g;
-  }
-
   let n = 0;
   let casillas = [];
-  let pisos = [];
-  let postes = [];
-  let tapa = null;
-  const puestas = new Map();
+  let cubos = [];
+  let celdas = [];
   let varillas = [];
-  let avisos = [];
-  let fantasma = null;
+  let avisos = new Map();
   let apuntada = null;
   let jugadorApunta = null;
-  const ultima = new T.Mesh(geo.anillo, mat.tinta);
-  const sugerida = new T.Mesh(geo.anillo, mat.tinta);
+  let encoge = 1;
+  let cierre = 0;
+  let enLinea = new Set();
+  const ultima = new T.Mesh(geo.cubo, mat.contorno);
+  const sugerida = new T.Mesh(geo.cubo, mat.contorno);
   let iUltima = null;
   let iSugerida = null;
+  let pulso = 1.1;
 
-  let separacion = 0;
-  let separacionMeta = 0;
-  let separado = true;
+  let separacion = PASO;
+  let separacionMeta = PASO;
   let animaciones = [];
   let autogiro = false;
   const giro = { y: VISTA.giro, x: VISTA.alto, vy: 0, metaY: null, metaX: null, zoom: 1, metaZoom: 1 };
 
-  const xyz = i => [i % n, Math.floor(i / (n * n)), Math.floor(i / n) % n];
-  const alturaPiso = y => (y - (n - 1) / 2) * separacion;
-  function lugar(i, sobre = 0.17) {
-    const [x, y, z] = xyz(i);
+  function lugar(i) {
     const c = (n - 1) / 2;
-    return new T.Vector3(x - c, alturaPiso(y) + sobre, z - c);
+    return new T.Vector3((i % n - c) * PASO, (Math.floor(i / (n * n)) - c) * separacion, (Math.floor(i / n) % n - c) * PASO);
   }
 
   function tablero(tam) {
-    if (tam !== n) {
-      torre.clear();
-      puestas.clear();
-      varillas = [];
-      avisos = [];
-      fantasma = null;
-      tapa = null;
-      animaciones = [];
-      n = tam;
-      casillas = [];
-      pisos = [];
-      postes = [];
-      const placaGeo = new T.RoundedBoxGeometry(n + 0.3, 0.12, n + 0.3, 5, 0.06);
-      for (let y = 0; y < n; y++) {
-        const piso = new T.Group();
-        const placa = new T.Mesh(placaGeo, mat.placa);
-        placa.receiveShadow = true;
-        piso.add(placa);
-        torre.add(piso);
-        pisos.push(piso);
-      }
-      for (let i = 0; i < n ** 3; i++) {
-        const [x, y, z] = xyz(i);
-        const c = (n - 1) / 2;
-        const hueco = new T.Mesh(geo.hueco, mat.hueco);
-        hueco.position.set(x - c, 0.07, z - c);
-        hueco.renderOrder = 1;
-        const toque = new T.Mesh(geo.toque, mat.toque);
-        toque.position.set(x - c, 0.12, z - c);
-        toque.userData = { i, hueco };
-        pisos[y].add(hueco, toque);
-        casillas.push(toque);
-      }
-      const borde = n / 2 + 0.02;
-      for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-        const p = new T.Mesh(geo.varilla, mat.poste);
-        p.position.set(x * borde, 0, z * borde);
-        p.castShadow = true;
-        torre.add(p);
-        postes.push(p);
-      }
-      torre.add(ultima, sugerida);
-      separacionMeta = separado ? n * 0.75 : 1.02;
-      separacion = separacionMeta;
+    if (tam === n) return;
+    torre.clear();
+    n = tam;
+    varillas = [];
+    animaciones = [];
+    casillas = [];
+    cubos = [];
+    celdas = Array(n ** 3).fill(null);
+    apuntada = null;
+    for (let i = 0; i < n ** 3; i++) {
+      const cubo = new T.Mesh(geo.cubo, mat.libre);
+      cubo.userData.escala = 1;
+      const toque = new T.Mesh(geo.toque, mat.toque);
+      toque.userData.i = i;
+      torre.add(cubo, toque);
+      cubos.push(cubo);
+      casillas.push(toque);
     }
-    acomodar();
-    despertar();
+    torre.add(ultima, sugerida);
+  }
+
+  // Cada cubo toma su material según lo que hay en la casilla.
+  function vestir(i) {
+    const v = celdas[i];
+    const c = cubos[i];
+    if (v === -1) c.material = mat.cerrado;
+    else if (v !== null) c.material = mat.jugado[v];
+    else if (i === apuntada) c.material = mat.apuntado[jugadorApunta];
+    else if (avisos.has(i)) c.material = mat.amenaza[avisos.get(i)];
+    else c.material = mat.libre;
+    c.castShadow = c.receiveShadow = v !== null;
   }
 
   function acomodar() {
-    pisos.forEach((p, y) => { p.position.y = alturaPiso(y); });
-    const alto = separacion * (n - 1);
-    postes.forEach(p => p.scale.set(0.036, alto + 0.3, 0.036));
-    suelo.position.y = -alto / 2 - 0.16;
-    for (const [i, f] of puestas) f.position.copy(lugar(i)).y += f.userData.salto || 0;
-    if (tapa) tapa.position.copy(lugar(tapa.userData.i, 0.13));
-    if (fantasma) fantasma.position.copy(lugar(apuntada));
-    avisos.forEach(a => a.position.copy(lugar(a.userData.i, 0.11)));
-    ultima.visible = iUltima !== null;
-    if (iUltima !== null) ultima.position.copy(lugar(iUltima, 0.09));
-    sugerida.visible = iSugerida !== null;
-    if (iSugerida !== null) sugerida.position.copy(lugar(iSugerida, 0.09));
+    cubos.forEach((c, i) => {
+      c.position.copy(lugar(i));
+      casillas[i].position.copy(c.position);
+      c.scale.setScalar(c.userData.escala * (enLinea.has(i) ? 1 : encoge));
+    });
+    suelo.position.y = (-separacion * (n - 1)) / 2 - LADO / 2 - 0.02;
+    for (const [marca, i, escala] of [[ultima, iUltima, 1.07], [sugerida, iSugerida, pulso]]) {
+      marca.visible = i !== null;
+      if (i === null) continue;
+      marca.position.copy(cubos[i].position);
+      marca.scale.copy(cubos[i].scale).multiplyScalar(escala);
+    }
     varillas.forEach(v => {
       const a = lugar(v.userData.de);
       const b = lugar(v.userData.a);
@@ -192,7 +175,7 @@ export function crearEscena(lienzo, { alTocar, alApuntar }) {
       const largo = dir.length();
       v.position.copy(a).add(b).multiplyScalar(0.5);
       v.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), dir.normalize());
-      v.scale.set(0.045, (largo + 0.5) * v.userData.t, 0.045);
+      v.scale.set(0.15 * v.userData.t, largo, 0.15 * v.userData.t);
     });
   }
 
@@ -205,86 +188,63 @@ export function crearEscena(lienzo, { alTocar, alApuntar }) {
   // Deja la escena igual a la partida y anima solo lo que cambió.
   function mostrar(partida, { avisar = [] } = {}) {
     tablero(partida.n);
-    partida.celdas.forEach((v, i) => {
-      const actual = puestas.get(i);
-      if (actual && actual.userData.jugador !== v) {
-        torre.remove(actual);
-        puestas.delete(i);
-      }
-      if (v !== null && v >= 0 && !puestas.has(i)) {
-        const f = ficha(v, mat.fichas[v]);
-        f.userData = { jugador: v, salto: 0 };
-        puestas.set(i, f);
-        torre.add(f);
-        animar(420, t => { f.userData.salto = rebote(t) * 0.95; });
+    const antes = celdas;
+    celdas = partida.celdas.slice();
+    avisos = new Map(avisar.map(a => [a.i, a.jugador]));
+    apuntada = null;
+    iUltima = partida.historial.at(-1) ?? null;
+    iSugerida = null;
+    celdas.forEach((v, i) => {
+      vestir(i);
+      if (v !== null && v >= 0 && v !== antes[i]) {
+        animar(420, t => { cubos[i].userData.escala = 0.55 + 0.45 * salto(t); });
       }
     });
-    const cerrada = partida.celdas.indexOf(-1);
-    if (tapa && tapa.userData.i !== cerrada) { torre.remove(tapa); tapa = null; }
-    if (cerrada >= 0 && !tapa) {
-      tapa = new T.Mesh(geo.tapa, mat.tapa);
-      tapa.userData.i = cerrada;
-      tapa.castShadow = true;
-      torre.add(tapa);
-    }
 
     const clave = l => l.jugador + ':' + l.celdas.join();
     const vigentes = new Set(partida.lineas.map(clave));
     varillas = varillas.filter(v => vigentes.has(v.userData.clave) || (torre.remove(v), false));
     const ya = new Set(varillas.map(v => v.userData.clave));
     partida.lineas.filter(l => !ya.has(clave(l))).forEach((l, k) => {
-      const v = new T.Mesh(geo.varilla, mat.fichas[l.jugador]);
-      v.castShadow = true;
+      const v = new T.Mesh(geo.varilla, mat.varilla[l.jugador]);
       v.userData = { clave: clave(l), de: l.celdas[0], a: l.celdas.at(-1), t: 0.001 };
       torre.add(v);
       varillas.push(v);
-      animar(450, t => { v.userData.t = Math.max(0.001, suave(t)); }, 330 + k * 160);
+      animar(350, t => { v.userData.t = Math.max(0.001, suave(t)); }, 380 + k * 160);
       l.celdas.forEach((i, j) => {
-        const f = puestas.get(i);
-        animar(380, t => { f.userData.salto = Math.sin(t * Math.PI) * 0.3; }, 480 + k * 160 + j * 90);
+        animar(360, t => { cubos[i].userData.escala = 1 + 0.16 * Math.sin(t * Math.PI); }, 440 + k * 160 + j * 90);
       });
     });
 
-    avisos.forEach(a => torre.remove(a));
-    avisos = avisar.map(({ i, jugador }) => {
-      const a = new T.Mesh(geo.aviso, mat.fichas[jugador]);
-      a.userData.i = i;
-      torre.add(a);
-      return a;
-    });
-    iUltima = partida.historial.at(-1) ?? null;
-    iSugerida = null;
-    apuntar(null);
+    // Si la línea terminó la partida, el resto se achica y se ve solo ella.
+    enLinea = new Set(partida.lineas.flatMap(l => l.celdas));
+    const meta = partida.fin && partida.modo === 'linea' && enLinea.size ? 0.5 : 1;
+    const este = ++cierre;
+    if (meta === 1) encoge = 1;
+    else animar(500, t => { if (este === cierre) encoge = 1 - (1 - meta) * suave(t); }, 700);
     acomodar();
     despertar();
   }
 
   function apuntar(i, jugador = null) {
     if (i === apuntada && jugador === jugadorApunta) return;
-    if (apuntada !== null && casillas[apuntada]) casillas[apuntada].userData.hueco.material = mat.hueco;
-    if (fantasma) { torre.remove(fantasma); fantasma = null; }
+    const previa = apuntada;
     apuntada = i;
     jugadorApunta = jugador;
-    if (i !== null) {
-      casillas[i].userData.hueco.material = mat.huecoActivo;
-      fantasma = ficha(jugador, mat.fantasmas[jugador]);
-      fantasma.position.copy(lugar(i));
-      torre.add(fantasma);
-    }
+    if (previa !== null) vestir(previa);
+    if (i !== null) vestir(i);
     despertar();
   }
 
   function sugerir(i) {
     iSugerida = i;
-    animar(1200, t => sugerida.scale.setScalar(1 + 0.18 * Math.abs(Math.sin(t * Math.PI * 3)) * (1 - t)));
-    acomodar();
+    animar(1200, t => { pulso = 1.1 + 0.12 * Math.abs(Math.sin(t * Math.PI * 3)) * (1 - t); });
     despertar();
   }
 
   function separar(si) {
-    separado = si;
-    separacionMeta = si ? n * 0.75 : 1.02;
-    if (quieto) { separacion = separacionMeta; acomodar(); }
+    separacionMeta = si ? SEPARADO : PASO;
+    if (quieto) separacion = separacionMeta;
     despertar();
   }
 
@@ -306,8 +266,8 @@ export function crearEscena(lienzo, { alTocar, alApuntar }) {
 
   function ubicarCamara() {
     const mitad = Math.tan((FOV * Math.PI) / 360);
-    const r = (n + 0.3) * 0.707;
-    const alto = (separacion * (n - 1)) / 2 + 0.35;
+    const r = (n * PASO) * 0.707;
+    const alto = (separacion * (n - 1)) / 2 + 0.6;
     const vertical = alto * Math.cos(giro.x) + r * Math.sin(giro.x);
     const d = (Math.max(vertical / mitad, r / (mitad * camara.aspect)) * 1.04 + r * 0.75) / giro.zoom;
     camara.position.set(0, Math.sin(giro.x) * d, Math.cos(giro.x) * d);
