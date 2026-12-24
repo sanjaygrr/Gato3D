@@ -1,101 +1,148 @@
 import * as T from '../vendor/three.js';
 
-const COLORES = ['#e23a24', '#2457ea', '#128f4c'];
-const FOV = 28;
-const VISTA = { giro: 0.62, alto: 0.5 };
+const COLORES = ['#1fdcff', '#ff7316', '#ff37b4'];
+const NEUTRO = '#bfe9ff';
+const NEGRO = 0x02060c;
+const FOV = 30;
+const VISTA = { giro: 0.62, alto: 0.44 };
 const LADO = 0.96;
-const PASO = 1.13;
+const PASO = 1.15;
 const SEPARADO = 2.05;
 const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const suave = t => 1 - (1 - t) ** 3;
 const salto = t => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2;
 
-// Cara del cubo jugado: color del jugador y su símbolo en blanco.
-function caraDe(jugador, color) {
+function trazo(g, jugador) {
+  g.beginPath();
+  if (jugador === 0) {
+    g.moveTo(172, 172); g.lineTo(340, 340);
+    g.moveTo(340, 172); g.lineTo(172, 340);
+  } else if (jugador === 1) g.arc(256, 256, 92, 0, Math.PI * 2);
+  else { g.moveTo(256, 162); g.lineTo(350, 326); g.lineTo(162, 326); g.closePath(); }
+  g.stroke();
+}
+
+// Una cara del cubo: marco de luz y, si corresponde, el símbolo como tubo de neón.
+function cara({ fondo = null, marco, grosor = 9, simbolo = null, borde = 40, color = marco, nucleo = '#fff', opaco = false }) {
   const c = document.createElement('canvas');
   c.width = c.height = 512;
   const g = c.getContext('2d');
-  g.fillStyle = color;
-  g.fillRect(0, 0, 512, 512);
-  g.strokeStyle = g.fillStyle = '#fff';
-  g.lineWidth = 74;
+  if (opaco) { g.fillStyle = '#000'; g.fillRect(0, 0, 512, 512); }
+  if (fondo) { g.fillStyle = fondo; g.fillRect(0, 0, 512, 512); }
   g.lineCap = g.lineJoin = 'round';
+  g.strokeStyle = marco;
+  g.lineWidth = grosor;
   g.beginPath();
-  if (jugador === 0) {
-    g.moveTo(166, 166); g.lineTo(346, 346);
-    g.moveTo(346, 166); g.lineTo(166, 346);
-  } else if (jugador === 1) g.arc(256, 256, 98, 0, Math.PI * 2);
-  else { g.moveTo(256, 172); g.lineTo(348, 330); g.lineTo(164, 330); g.closePath(); g.fill(); }
+  g.roundRect(borde, borde, 512 - 2 * borde, 512 - 2 * borde, 34);
   g.stroke();
+  if (simbolo !== null) {
+    g.strokeStyle = color;
+    g.lineWidth = 50;
+    trazo(g, simbolo);
+    g.strokeStyle = nucleo;
+    g.lineWidth = 16;
+    trazo(g, simbolo);
+  }
   const t = new T.CanvasTexture(c);
   t.colorSpace = T.SRGBColorSpace;
   t.anisotropy = 8;
   return t;
 }
 
-// Vidrio: casi invisible de frente y marcado en los bordes, para ver los cubos de atrás.
-function vidrio(color, centro, borde) {
-  const m = new T.MeshStandardMaterial({ color, roughness: 0.18, transparent: true, depthWrite: false });
-  m.onBeforeCompile = sh => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `
-      float canto = 1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition)));
-      diffuseColor.a = mix(${centro.toFixed(2)}, ${borde.toFixed(2)}, smoothstep(0.25, 0.95, canto));
-      #include <opaque_fragment>`);
-  };
-  m.customProgramCacheKey = () => `vidrio${centro}-${borde}`;
+const alfa = (hex, a) => hex + Math.round(a * 255).toString(16).padStart(2, '0');
+
+function neon(opciones, brillo = 1) {
+  const m = new T.MeshBasicMaterial({ map: cara(opciones), transparent: true, depthWrite: false });
+  m.color.setScalar(brillo);
   return m;
 }
 
-export function crearEscena(lienzo, { alTocar, alApuntar }) {
-  const pintor = new T.WebGLRenderer({ canvas: lienzo, antialias: true, alpha: true });
-  pintor.setPixelRatio(Math.min(devicePixelRatio, 2));
-  pintor.shadowMap.enabled = true;
-  pintor.shadowMap.type = T.PCFShadowMap;
+function solido(opciones, brillo) {
+  const luz = cara({ ...opciones, opaco: true });
+  return new T.MeshStandardMaterial({ color: 0x05080e, roughness: 0.22, metalness: 0.5, emissive: 0xffffff, emissiveMap: luz, emissiveIntensity: brillo });
+}
 
+// Piso: grilla que se pierde en lo oscuro, con una onda de luz en cada jugada.
+function crearPiso() {
+  return new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      luz: { value: new T.Color(COLORES[0]) },
+      paso: { value: PASO },
+      corrido: { value: 0 },
+      onda: { value: new T.Vector3(0, 0, 99) },
+      luzOnda: { value: new T.Color(COLORES[0]) },
+      fondo: { value: new T.Color(NEGRO) },
+    },
+    vertexShader: `
+      varying vec2 p;
+      void main() { p = vec2(position.x, -position.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `
+      varying vec2 p;
+      uniform vec3 luz, luzOnda, fondo, onda;
+      uniform float paso, corrido;
+      void main() {
+        vec2 q = p / paso + corrido;
+        vec2 d = abs(fract(q - 0.5) - 0.5);
+        vec2 w = fwidth(q);
+        vec2 l = 1.0 - smoothstep(w * 0.6, w * 1.7, d);
+        float linea = max(l.x, l.y);
+        float lejos = length(p);
+        float apaga = exp(-lejos * 0.115);
+        float r = length(p - onda.xy);
+        float anillo = exp(-pow((r - onda.z) * 1.3, 2.0)) * exp(-onda.z * 0.16);
+        vec3 c = fondo + luz * linea * apaga * 0.3 + luz * exp(-lejos * 0.42) * 0.045;
+        c += luzOnda * anillo * (linea * 1.8 + 0.07);
+        gl_FragColor = vec4(c, 0.88 + 0.12 * smoothstep(5.0, 12.0, lejos));
+      }`,
+  });
+}
+
+export function crearEscena(lienzo, mesa, { alTocar, alApuntar }) {
+  const pintor = new T.WebGLRenderer({ canvas: lienzo, powerPreference: 'high-performance' });
   const escena = new T.Scene();
+  escena.background = new T.Color(NEGRO);
+  escena.fog = new T.Fog(NEGRO, 1, 100);
   const pmrem = new T.PMREMGenerator(pintor);
   escena.environment = pmrem.fromScene(new T.RoomEnvironment(), 0.04).texture;
-  escena.environmentIntensity = 0.75;
+  escena.environmentIntensity = 0.35;
   const camara = new T.PerspectiveCamera(FOV, 1, 0.1, 200);
 
-  const sol = new T.DirectionalLight(0xffffff, 1.7);
-  sol.position.set(-1.6, 14, 2.2);
-  sol.castShadow = true;
-  sol.shadow.mapSize.set(2048, 2048);
-  sol.shadow.radius = 5;
-  sol.shadow.bias = -0.0006;
-  sol.shadow.normalBias = 0.02;
-  Object.assign(sol.shadow.camera, { left: -7, right: 7, top: 9, bottom: -9, near: 0.5, far: 34 });
-  escena.add(sol);
+  const componer = new T.EffectComposer(pintor, new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: 4 }));
+  componer.addPass(new T.RenderPass(escena, camara));
+  componer.addPass(new T.UnrealBloomPass(new T.Vector2(4, 4), 0.42, 0.5, 0.34));
+  componer.addPass(new T.OutputPass());
 
   const torre = new T.Group();
   escena.add(torre);
-
-  const suelo = new T.Mesh(new T.PlaneGeometry(40, 40), new T.ShadowMaterial({ opacity: 0.13 }));
-  suelo.rotation.x = -Math.PI / 2;
-  suelo.receiveShadow = true;
-  escena.add(suelo);
+  const piso = new T.Mesh(new T.PlaneGeometry(120, 120), crearPiso());
+  piso.rotation.x = -Math.PI / 2;
+  piso.renderOrder = -1;
+  const luzMeta = new T.Color(COLORES[0]);
 
   const geo = {
-    cubo: new T.RoundedBoxGeometry(LADO, LADO, LADO, 6, 0.13),
+    cubo: new T.RoundedBoxGeometry(LADO, LADO, LADO, 5, 0.07),
     toque: new T.BoxGeometry(PASO, PASO, PASO),
-    varilla: new T.CylinderGeometry(1, 1, 1, 20),
+    varilla: new T.CylinderGeometry(1, 1, 1, 16),
   };
   const mat = {
-    jugado: COLORES.map((color, j) => new T.MeshStandardMaterial({ map: caraDe(j, color), roughness: 0.3 })),
-    varilla: COLORES.map(color => new T.MeshStandardMaterial({ color, roughness: 0.3 })),
-    libre: vidrio(0xffffff, 0.2, 0.85),
-    apuntado: COLORES.map(color => vidrio(color, 0.62, 0.95)),
-    amenaza: COLORES.map(color => vidrio(color, 0.2, 0.8)),
-    cerrado: new T.MeshStandardMaterial({ color: 0x3a3458, roughness: 0.55 }),
-    contorno: new T.MeshBasicMaterial({ color: 0x1b1730, side: T.BackSide }),
+    jugado: COLORES.map((c, j) => solido({ fondo: alfa(c, 0.2), marco: c, grosor: 16, simbolo: j }, 1.2)),
+    varilla: COLORES.map(c => { const m = new T.MeshBasicMaterial({ color: c }); m.color.multiplyScalar(1.8); return m; }),
+    libre: neon({ fondo: '#06121c33', marco: alfa('#7fd4f5', 0.8), grosor: 8, borde: 20 }),
+    apuntado: COLORES.map((c, j) => neon({ fondo: alfa(c, 0.22), marco: c, grosor: 16, simbolo: j, color: alfa(c, 0.8), nucleo: c }, 1.4)),
+    amenaza: COLORES.map(c => neon({ fondo: alfa(c, 0.14), marco: c, grosor: 16 }, 1.4)),
+    cerrado: solido({ fondo: '#0a1118', marco: '#4b6274', grosor: 8 }, 0.8),
+    ultima: new T.MeshBasicMaterial({ color: 0xffffff, side: T.BackSide }),
+    sugerida: new T.MeshBasicMaterial({ color: 0xfff07a, side: T.BackSide }),
     toque: new T.MeshBasicMaterial({ visible: false }),
   };
 
   let n = 0;
   let casillas = [];
   let cubos = [];
+  let reflejos = [];
   let celdas = [];
   let varillas = [];
   let avisos = new Map();
@@ -103,9 +150,10 @@ export function crearEscena(lienzo, { alTocar, alApuntar }) {
   let jugadorApunta = null;
   let encoge = 1;
   let cierre = 0;
+  let olas = 0;
   let enLinea = new Set();
-  const ultima = new T.Mesh(geo.cubo, mat.contorno);
-  const sugerida = new T.Mesh(geo.cubo, mat.contorno);
+  const ultima = new T.Mesh(geo.cubo, mat.ultima);
+  const sugerida = new T.Mesh(geo.cubo, mat.sugerida);
   let iUltima = null;
   let iSugerida = null;
   let pulso = 1.1;
@@ -129,6 +177,7 @@ export function crearEscena(lienzo, { alTocar, alApuntar }) {
     animaciones = [];
     casillas = [];
     cubos = [];
+    reflejos = [];
     celdas = Array(n ** 3).fill(null);
     apuntada = null;
     for (let i = 0; i < n ** 3; i++) {
@@ -136,11 +185,15 @@ export function crearEscena(lienzo, { alTocar, alApuntar }) {
       cubo.userData.escala = 1;
       const toque = new T.Mesh(geo.toque, mat.toque);
       toque.userData.i = i;
-      torre.add(cubo, toque);
+      const reflejo = new T.Mesh(geo.cubo, mat.libre);
+      reflejo.renderOrder = -2;
+      torre.add(cubo, toque, reflejo);
       cubos.push(cubo);
+      reflejos.push(reflejo);
       casillas.push(toque);
     }
-    torre.add(ultima, sugerida);
+    piso.material.uniforms.corrido.value = n % 2 ? 0.5 : 0;
+    torre.add(ultima, sugerida, piso);
   }
 
   // Cada cubo toma su material según lo que hay en la casilla.
@@ -152,17 +205,21 @@ export function crearEscena(lienzo, { alTocar, alApuntar }) {
     else if (i === apuntada) c.material = mat.apuntado[jugadorApunta];
     else if (avisos.has(i)) c.material = mat.amenaza[avisos.get(i)];
     else c.material = mat.libre;
-    c.castShadow = c.receiveShadow = v !== null;
+    reflejos[i].material = c.material;
   }
 
   function acomodar() {
+    const bajo = (-separacion * (n - 1)) / 2 - LADO / 2 - 0.22;
+    piso.position.y = bajo;
     cubos.forEach((c, i) => {
       c.position.copy(lugar(i));
       casillas[i].position.copy(c.position);
       c.scale.setScalar(c.userData.escala * (enLinea.has(i) ? 1 : encoge));
+      const r = reflejos[i];
+      r.position.set(c.position.x, 2 * bajo - c.position.y, c.position.z);
+      r.scale.set(c.scale.x, -c.scale.y, c.scale.z);
     });
-    suelo.position.y = (-separacion * (n - 1)) / 2 - LADO / 2 - 0.02;
-    for (const [marca, i, escala] of [[ultima, iUltima, 1.07], [sugerida, iSugerida, pulso]]) {
+    for (const [marca, i, escala] of [[ultima, iUltima, 1.045], [sugerida, iSugerida, pulso]]) {
       marca.visible = i !== null;
       if (i === null) continue;
       marca.position.copy(cubos[i].position);
@@ -175,7 +232,7 @@ export function crearEscena(lienzo, { alTocar, alApuntar }) {
       const largo = dir.length();
       v.position.copy(a).add(b).multiplyScalar(0.5);
       v.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), dir.normalize());
-      v.scale.set(0.15 * v.userData.t, largo, 0.15 * v.userData.t);
+      v.scale.set(0.06 * v.userData.t, largo, 0.06 * v.userData.t);
     });
   }
 
@@ -198,6 +255,7 @@ export function crearEscena(lienzo, { alTocar, alApuntar }) {
       vestir(i);
       if (v !== null && v >= 0 && v !== antes[i]) {
         animar(420, t => { cubos[i].userData.escala = 0.55 + 0.45 * salto(t); });
+        if (i === iUltima) ondear(i, v);
       }
     });
 
@@ -223,6 +281,21 @@ export function crearEscena(lienzo, { alTocar, alApuntar }) {
     if (meta === 1) encoge = 1;
     else animar(500, t => { if (este === cierre) encoge = 1 - (1 - meta) * suave(t); }, 700);
     acomodar();
+    despertar();
+  }
+
+  function ondear(i, jugador) {
+    if (quieto) return;
+    const { onda, luzOnda } = piso.material.uniforms;
+    const p = lugar(i);
+    luzOnda.value.set(COLORES[jugador]);
+    const esta = ++olas;
+    animar(1500, t => { if (esta === olas) onda.value.set(p.x, p.z, t < 1 ? t * 15 : 99); });
+  }
+
+  // Color de la grilla: el de quien juega o quien ganó.
+  function iluminar(jugador) {
+    luzMeta.set(COLORES[jugador] ?? NEUTRO);
     despertar();
   }
 
@@ -260,23 +333,44 @@ export function crearEscena(lienzo, { alTocar, alApuntar }) {
   // --- Bucle: solo dibuja cuando algo se mueve ---
   let pedido = 0;
   let antes = 0;
+  let seguido = false;
   function despertar() {
     if (!pedido) { antes = performance.now(); pedido = requestAnimationFrame(cuadro); }
   }
 
+  // El lienzo ocupa toda la ventana; el cubo se centra en el hueco de la mesa.
+  const hueco = { x: 0, y: 0, w: 1, h: 1, W: 1, H: 1 };
   function ubicarCamara() {
-    const mitad = Math.tan((FOV * Math.PI) / 360);
-    const r = (n * PASO) * 0.707;
-    const alto = (separacion * (n - 1)) / 2 + 0.6;
+    const { x, y, w, h, W, H } = hueco;
+    const mitad = Math.tan((FOV * Math.PI) / 360) / H;
+    const r = n * PASO * 0.707;
+    const alto = (separacion * (n - 1)) / 2 + 0.7;
     const vertical = alto * Math.cos(giro.x) + r * Math.sin(giro.x);
-    const d = (Math.max(vertical / mitad, r / (mitad * camara.aspect)) * 1.04 + r * 0.75) / giro.zoom;
+    const d = (Math.max(vertical / (mitad * h), r / (mitad * w)) * 1.03 + r * 0.75) / giro.zoom;
     camara.position.set(0, Math.sin(giro.x) * d, Math.cos(giro.x) * d);
     camara.lookAt(0, 0, 0);
+    camara.setViewOffset(W, H, W / 2 - (x + w / 2), H / 2 - (y + h / 2), W, H);
+    escena.fog.near = d - r * 0.6;
+    escena.fog.far = d + r * 3.2;
     torre.rotation.y = giro.y;
+  }
+
+  // Si el equipo no da abasto, se baja la resolución de a poco hasta que ande fluido.
+  let calidad = 1;
+  let lentos = 0;
+  function cuidarFluidez(ms) {
+    if (ms > 200) return;
+    lentos = ms > 30 ? lentos + 1 : Math.max(0, lentos - 1);
+    if (lentos < 20 || calidad <= 0.4) return;
+    lentos = 0;
+    calidad *= 0.75;
+    tam = '';
+    medir();
   }
 
   function cuadro(ahora) {
     pedido = 0;
+    if (seguido) cuidarFluidez(ahora - antes);
     const dt = Math.min(50, Math.max(0, ahora - antes)) / 16.7;
     antes = ahora;
     let vivo = false;
@@ -314,10 +408,18 @@ export function crearEscena(lienzo, { alTocar, alApuntar }) {
       vivo = true;
     }
 
+    const { luz } = piso.material.uniforms;
+    const falta = Math.abs(luz.value.r - luzMeta.r) + Math.abs(luz.value.g - luzMeta.g) + Math.abs(luz.value.b - luzMeta.b);
+    if (falta > 0.005) {
+      luz.value.lerp(luzMeta, 1 - 0.9 ** dt);
+      vivo = true;
+    }
+
     acomodar();
     ubicarCamara();
-    pintor.render(escena, camara);
-    if (vivo && !document.hidden) despertar();
+    componer.render();
+    seguido = vivo && !document.hidden;
+    if (seguido && !pedido) pedido = requestAnimationFrame(cuadro);
   }
 
   // --- Dedos y mouse: arrastrar gira, tocar juega ---
@@ -392,15 +494,30 @@ export function crearEscena(lienzo, { alTocar, alApuntar }) {
     despertar();
   }, { passive: false });
 
-  new ResizeObserver(() => {
-    const { clientWidth: w, clientHeight: h } = lienzo;
-    if (!w || !h) return;
-    pintor.setSize(w, h, false);
-    camara.aspect = w / h;
-    camara.updateProjectionMatrix();
+  let tam = '';
+  function medir() {
+    const W = lienzo.clientWidth;
+    const H = lienzo.clientHeight;
+    const m = mesa.getBoundingClientRect();
+    if (!W || !H || !m.width || !m.height) return;
+    Object.assign(hueco, { x: m.left, y: m.top, w: m.width, h: m.height, W, H });
+    if (tam !== `${W}x${H}`) {
+      tam = `${W}x${H}`;
+      // En ventanas grandes se baja un poco la resolución: el resplandor es caro.
+      const px = Math.min(devicePixelRatio, W * H > 1.3e6 ? 1.5 : 2) * calidad;
+      pintor.setPixelRatio(px);
+      pintor.setSize(W, H, false);
+      componer.setPixelRatio(px);
+      componer.setSize(W, H);
+      camara.aspect = W / H;
+    }
     // Se dibuja al tiro para que no parpadee al cambiar de tamaño.
-    if (n) { ubicarCamara(); pintor.render(escena, camara); despertar(); }
-  }).observe(lienzo);
+    if (n) { ubicarCamara(); componer.render(); despertar(); }
+  }
+  const mira = new ResizeObserver(medir);
+  mira.observe(lienzo);
+  mira.observe(mesa);
+  addEventListener('scroll', medir, { passive: true });
   document.addEventListener('visibilitychange', despertar);
 
   // Para las pruebas: en qué punto de la pantalla queda una casilla.
@@ -411,7 +528,7 @@ export function crearEscena(lienzo, { alTocar, alApuntar }) {
   }
 
   return {
-    mostrar, apuntar, sugerir, separar, centrar, enPantalla,
+    mostrar, apuntar, sugerir, iluminar, separar, centrar, enPantalla,
     girarSolo(si) { autogiro = si; despertar(); },
   };
 }

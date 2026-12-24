@@ -36,6 +36,6 @@ node --test pruebas/*.mjs
 - `js/rival.js`: corre el rival en un worker.
 - `js/escena.js`: los cubos en three.js.
 - `js/principal.js`: menú, turnos y pisos.
-- `vendor/`: three.js 0.188 reducido a lo que se usa (MIT) y la tipografía Gabarito (OFL).
+- `vendor/`: three.js 0.188 reducido a lo que se usa (MIT) y la tipografía Oxanium (OFL).
 
 Licencia MIT.
