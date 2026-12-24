@@ -1,79 +1,41 @@
-# Tic-Tac-Toe 3D Ultimate 🎮
+# Gato 3D
 
-Un juego de Tic-Tac-Toe (Tres en Línea) en 3D con una interfaz moderna y efectos visuales impresionantes.
+El gato de siempre, pero en un cubo. Se juega en el navegador: https://sanjaygrr.github.io/Gato3D/
 
-## 🌟 Características
+## Formas de jugar
 
-- **Gráficos 3D**: Implementado con Three.js para una experiencia visual inmersiva
-- **Modo Multijugador**: Soporta 2 o 3 jugadores
-- **Efectos Visuales**:
-  - Partículas de fondo
-  - Efectos de brillo y resplandor
-  - Animaciones suaves
-  - Materiales translúcidos y reflectantes
-- **Controles Intuitivos**:
-  - Rotación del tablero con arrastre del mouse
-  - Interfaz táctil para dispositivos móviles
-- **Personalización**:
-  - Opción para ocultar el cubo central
-  - Rotación automática del tablero
-  - Modo de tres jugadores
+- **Más líneas**: se llena el cubo de 3x3x3 y gana quien haga más líneas.
+- **Primera línea**: el primero que hace una línea de 3 gana.
+- **Cuatro pisos**: cubo de 4x4x4, gana la primera línea de 4.
 
-## 🎮 Cómo Jugar
+Contra el computador (tres niveles) o de 2 a 3 personas en la misma pantalla. En el cubo de 3 la casilla del centro parte cerrada; se puede abrir en el menú.
 
-1. Abre el archivo `index.html` en tu navegador
-2. Usa el mouse para rotar el tablero y ver todas las posiciones
-3. Haz clic en una celda vacía para colocar tu símbolo
-4. El primer jugador en alinear 3 símbolos gana
-5. Usa los botones de control para:
-   - Iniciar un nuevo juego
-   - Restablecer la vista de la cámara
-   - Ajustar la configuración
+## Controles
 
-## ⚙️ Configuración
+- Arrastrar gira el cubo, la rueda o dos dedos lo acercan.
+- Se juega tocando una casilla del cubo o de los pisos dibujados al lado.
+- Con teclado: Tab hasta un piso, flechas para moverse, AvPág y RePág para cambiar de piso, Enter para jugar.
 
-- **Hide Center**: Oculta el cubo central para mayor dificultad
-- **3 Players Mode**: Activa el modo de tres jugadores
-- **Auto Rotate**: Activa la rotación automática del tablero
+## Correrlo en tu equipo
 
-## 🛠️ Tecnologías Utilizadas
+Usa módulos de JavaScript, así que necesita un servidor (abrir el archivo directo no funciona):
 
-- HTML5
-- CSS3
-- JavaScript
-- Three.js (r128)
-
-## 🎨 Diseño
-
-- Interfaz futurista con efectos de neón
-- Fuente Orbitron para un aspecto cyberpunk
-- Efectos de partículas y brillo
-- Diseño responsivo
-
-## 📱 Compatibilidad
-
-- Navegadores modernos (Chrome, Firefox, Safari, Edge)
-- Dispositivos móviles con soporte táctil
-- Requiere WebGL
-
-## 🚀 Instalación
-
-1. Clona este repositorio:
 ```bash
-git clone https://github.com/sanjaygrr/Gato3D
+python3 -m http.server 8000
 ```
 
-2. Abre el archivo `index.html` en tu navegador
+Pruebas del motor, con Node 20 o superior:
 
-## 📝 Licencia
+```bash
+node --test pruebas/*.mjs
+```
 
-Este proyecto está bajo la Licencia MIT.
+## Archivos
 
-## 👥 Contribuciones
+- `js/motor.js`: reglas y rival. No toca la pantalla.
+- `js/rival.js`: corre el rival en un worker.
+- `js/escena.js`: la torre en three.js.
+- `js/principal.js`: menú, turnos y pisos.
+- `vendor/`: three.js 0.188 reducido a lo que se usa (MIT) y la tipografía Gabarito (OFL).
 
-Las contribuciones son bienvenidas. Por favor, abre un issue para discutir los cambios propuestos.
-
-## 🙏 Créditos
-
-Desarrollado con ❤️ usando Three.js 
-sanjaygrr
+Licencia MIT.
